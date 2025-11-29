@@ -14,7 +14,8 @@ import java.util.Optional;
 
 /**
  * Service responsible for managing multi-step conversation states with users.
- * This handles registration, trip setup, contact management, and other non-single-command flows.
+ * This handles registration, trip setup, contact management, and other
+ * non-single-command flows.
  */
 @Service
 public class ConversationService {
@@ -33,15 +34,15 @@ public class ConversationService {
      * Defines the possible stages in any conversation flow.
      */
     public enum ConversationState {
-        IDLE,                   // No active conversation (default)
-        REGISTER_NAME,          // Waiting for user's name during registration
-        REGISTER_PHONE,         // Waiting for user's phone number
-        REGISTER_GENDER,        // Waiting for user's gender
-        TRIP_WAIT_SOURCE,       // Waiting for starting location
-        TRIP_WAIT_DESTINATION,  // Waiting for destination location
+        IDLE, // No active conversation (default)
+        REGISTER_NAME, // Waiting for user's name during registration
+        REGISTER_PHONE, // Waiting for user's phone number
+        REGISTER_GENDER, // Waiting for user's gender
+        TRIP_WAIT_SOURCE, // Waiting for starting location
+        TRIP_WAIT_DESTINATION, // Waiting for destination location
         TRIP_WAIT_CONFIRMATION, // Waiting for final trip confirmation
-        CONTACT_WAIT_NAME,      // Waiting for new contact name
-        CONTACT_WAIT_PHONE      // Waiting for new contact phone
+        CONTACT_WAIT_NAME, // Waiting for new contact name
+        CONTACT_WAIT_PHONE // Waiting for new contact phone
     }
 
     // --- Constructor ---
@@ -55,7 +56,8 @@ public class ConversationService {
 
     /**
      * Entry point for processing all incoming updates from Telegram.
-     * Determines if the update is a command or a continuation of an existing conversation.
+     * Determines if the update is a command or a continuation of an existing
+     * conversation.
      *
      * @param update The Telegram Update object.
      */
@@ -136,24 +138,32 @@ public class ConversationService {
                 break;
             case IDLE:
             default:
-                telegramBotService.sendMessage(chatId, "I'm not sure what to do with that. Please use a command like /new_trip or /help.");
+                telegramBotService.sendMessage(chatId,
+                        "I'm not sure what to do with that. Please use a command like /new_trip or /help.");
                 break;
         }
     }
 
     @Transactional
     private void handleRegisterName(long chatId, String telegramId, String name) {
+        // Check if user already exists to prevent duplicate registration
+        if (userRepository.existsByTelegramId(telegramId)) {
+            telegramBotService.sendMessage(chatId, "You are already registered! Use /new_trip to start a trip.");
+            conversationStates.put(chatId, ConversationState.IDLE);
+            return;
+        }
+
         // Create and persist a new user entity in a temporary state
         User user = new User();
-user.setTelegramId(telegramId);
-user.setName(name);
-user.setPhone("N/A");
-user.setGender("N/A");
-userRepository.save(user);
+        user.setTelegramId(telegramId);
+        user.setName(name);
+        user.setPhone("N/A");
+        user.setGender("N/A");
         userRepository.save(user);
 
         conversationStates.put(chatId, ConversationState.REGISTER_PHONE);
-        telegramBotService.sendMessage(chatId, "Thank you, " + name + ". What is your phone number (e.g., +1234567890)?");
+        telegramBotService.sendMessage(chatId,
+                "Thank you, " + name + ". What is your phone number (e.g., +1234567890)?");
     }
 
     @Transactional
@@ -167,9 +177,11 @@ userRepository.save(user);
                 userRepository.save(user);
 
                 conversationStates.put(chatId, ConversationState.REGISTER_GENDER);
-                telegramBotService.sendMessage(chatId, "Got the phone number. Finally, what is your gender (MALE/FEMALE/OTHER)?");
+                telegramBotService.sendMessage(chatId,
+                        "Got the phone number. Finally, what is your gender (MALE/FEMALE/OTHER)?");
             } else {
-                telegramBotService.sendMessage(chatId, "That doesn't look like a valid phone number. Please provide a number starting with the country code (e.g., +1234567890).");
+                telegramBotService.sendMessage(chatId,
+                        "That doesn't look like a valid phone number. Please provide a number starting with the country code (e.g., +1234567890).");
             }
         } else {
             // Should not happen if flow is correct
@@ -190,7 +202,8 @@ userRepository.save(user);
 
                 // Registration complete
                 conversationStates.put(chatId, ConversationState.IDLE);
-                telegramBotService.sendMessage(chatId, "Registration complete! You are all set up. You can now start a trip with /new_trip or manage contacts with /contacts.");
+                telegramBotService.sendMessage(chatId,
+                        "Registration complete! You are all set up. You can now start a trip with /new_trip or manage contacts with /contacts.");
             } else {
                 telegramBotService.sendMessage(chatId, "Error: User data missing. Please start again with /start.");
             }
@@ -199,20 +212,22 @@ userRepository.save(user);
         }
     }
 
-
     // --- Trip Setup Handlers (Requires TripRepository, currently impossible) ---
 
     private void handleTripSource(long chatId, String telegramId, String sourceAddress) {
-        // NOTE: This logic REQUIRES TripRepository and the ability to call the core SafeWalk backend
+        // NOTE: This logic REQUIRES TripRepository and the ability to call the core
+        // SafeWalk backend
         // via RestTemplate to resolve the address and get route options.
 
         // If TripRepository were available:
         // 1. Save source address to a temporary Trip entity.
-        // 2. Call SafeWalk backend to get route options for source/destination (once destination is known).
-        
+        // 2. Call SafeWalk backend to get route options for source/destination (once
+        // destination is known).
+
         // For now, we simulate the state transition:
         conversationStates.put(chatId, ConversationState.TRIP_WAIT_DESTINATION);
-        telegramBotService.sendMessage(chatId, "Source location noted: " + sourceAddress + ". Now, what is your destination address?");
+        telegramBotService.sendMessage(chatId,
+                "Source location noted: " + sourceAddress + ". Now, what is your destination address?");
     }
 
     private void handleTripDestination(long chatId, String telegramId, String destinationAddress) {
@@ -221,20 +236,24 @@ userRepository.save(user);
         // If TripRepository were available:
         // 1. Save destination address to the temporary Trip entity.
         // 2. Call SafeWalk backend to get route options and safety scores.
-        // 3. Present the user with options (e.g., Route A (90% Safe), Route B (80% Safe)).
-        
+        // 3. Present the user with options (e.g., Route A (90% Safe), Route B (80%
+        // Safe)).
+
         // For now, we simulate the state transition and skip complex routing:
         conversationStates.put(chatId, ConversationState.TRIP_WAIT_CONFIRMATION);
-        telegramBotService.sendMessage(chatId, "Destination noted. I've calculated a safe route. Reply 'YES' to start the trip, or 'CANCEL' to abort.");
+        telegramBotService.sendMessage(chatId,
+                "Destination noted. I've calculated a safe route. Reply 'YES' to start the trip, or 'CANCEL' to abort.");
     }
 
     private void handleTripConfirmation(long chatId, String telegramId, String confirmation) {
         if (confirmation.equalsIgnoreCase("YES")) {
             // NOTE: This logic REQUIRES TripRepository.
-            // If available, the final Trip entity would be created, and an initial notification
+            // If available, the final Trip entity would be created, and an initial
+            // notification
             // would be sent to emergency contacts via the NotificationService.
 
-            telegramBotService.sendMessage(chatId, "Trip started! We will monitor your location. We will notify your contacts if you deviate or fail to check in. Use /cancel to end the trip early.");
+            telegramBotService.sendMessage(chatId,
+                    "Trip started! We will monitor your location. We will notify your contacts if you deviate or fail to check in. Use /cancel to end the trip early.");
             conversationStates.put(chatId, ConversationState.IDLE);
         } else if (confirmation.equalsIgnoreCase("CANCEL")) {
             telegramBotService.sendMessage(chatId, "Trip setup cancelled. You are now back in the main menu.");

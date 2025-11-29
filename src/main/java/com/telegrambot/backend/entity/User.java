@@ -1,4 +1,5 @@
 package com.telegrambot.backend.entity;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -15,7 +16,8 @@ import java.util.List;
  * This entity maps to the 'users' table in the ZenP MySQL database and stores
  * information about users interacting with the bot. The 'telegramId' field is
  * used as a unique identifier for Telegram chat/accounts, allowing the system
- * to recognize returning users and associate their emergency contacts and trips.
+ * to recognize returning users and associate their emergency contacts and
+ * trips.
  * 
  * Relationships:
  * - A user can have multiple emergency contacts (one-to-many).
@@ -23,8 +25,8 @@ import java.util.List;
  */
 @Entity
 @Table(name = "users", indexes = {
-    @Index(name = "idx_user_telegram_id", columnList = "telegramId"),
-    @Index(name = "idx_user_phone", columnList = "phone")
+        @Index(name = "idx_user_telegram_id", columnList = "telegramId"),
+        @Index(name = "idx_user_phone", columnList = "phone")
 })
 @Data
 @NoArgsConstructor
@@ -35,8 +37,8 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String telegramId;   // chat/account identifier
+    @Column(nullable = false, unique = true)
+    private String telegramId; // chat/account identifier
 
     @NotBlank
     @Size(max = 200)

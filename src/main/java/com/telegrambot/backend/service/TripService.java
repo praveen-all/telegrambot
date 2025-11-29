@@ -19,10 +19,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Service responsible for all communication with the external SafeWalk Core backend
+ * Service responsible for all communication with the external SafeWalk Core
+ * backend
  * related to trip creation, retrieval, and actions (SOS, End Trip).
  *
- * It uses RestTemplate for synchronous HTTP calls and HmacUtil for request signing.
+ * It uses RestTemplate for synchronous HTTP calls and HmacUtil for request
+ * signing.
  */
 @Service
 public class TripService {
@@ -51,10 +53,9 @@ public class TripService {
         final String uri = apiBaseUrl + "/api/trips";
         try {
             // 1. Create JSON payload and sign it
-           String jsonPayload = hmacUtil.convertObjectToJson(tripDto);
+            String jsonPayload = hmacUtil.convertObjectToJson(tripDto);
 
             String signature = hmacUtil.generateSignature(jsonPayload);
-
 
             // 2. Build headers
             HttpHeaders headers = new HttpHeaders();
@@ -68,6 +69,14 @@ public class TripService {
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 logger.info("Trip created successfully. Trip ID: {}", response.getBody());
                 return response.getBody();
+            }
+        } catch (org.springframework.web.client.HttpClientErrorException e) {
+            if (e.getStatusCode().value() == 409) {
+                logger.error(
+                        "Conflict (409) when creating trip - User may already have an active trip or duplicate request: {}",
+                        e.getMessage());
+            } else {
+                logger.error("HTTP error {} when creating trip: {}", e.getStatusCode(), e.getMessage());
             }
         } catch (Exception e) {
             logger.error("Failed to create trip with SafeWalk Core backend: {}", e.getMessage(), e);
@@ -94,7 +103,8 @@ public class TripService {
             logger.info("SOS triggered successfully for Trip ID: {}", sosDto.getTripId());
 
         } catch (Exception e) {
-            logger.error("Failed to trigger SOS for Trip {} with SafeWalk Core backend: {}", sosDto.getTripId(), e.getMessage(), e);
+            logger.error("Failed to trigger SOS for Trip {} with SafeWalk Core backend: {}", sosDto.getTripId(),
+                    e.getMessage(), e);
         }
     }
 
@@ -106,8 +116,10 @@ public class TripService {
     public void endTrip(Long tripId) {
         final String uri = apiBaseUrl + "/api/trips/{tripId}/end";
         try {
-            // Note: DELETE request usually doesn't have a body, so we only sign the URL/path if needed.
-            // For simplicity, we assume no body and no signing of the URL path is required here.
+            // Note: DELETE request usually doesn't have a body, so we only sign the
+            // URL/path if needed.
+            // For simplicity, we assume no body and no signing of the URL path is required
+            // here.
             restTemplate.delete(uri, tripId);
             logger.info("Trip ID: {} ended successfully with SafeWalk Core backend.", tripId);
         } catch (Exception e) {
@@ -116,7 +128,8 @@ public class TripService {
     }
 
     /**
-     * Retrieves route options for a given trip creation request (Source/Destination).
+     * Retrieves route options for a given trip creation request
+     * (Source/Destination).
      *
      * @param tripDto The trip request details (used to calculate routes).
      * @return A list of potential routes, or an empty list on failure.
@@ -137,17 +150,16 @@ public class TripService {
             HttpEntity<String> entity = new HttpEntity<>(jsonPayload, headers);
 
             // Use exchange for a POST that returns a list of objects
-           ResponseEntity<List<RouteOptionDto>> response =
-        restTemplate.exchange(
-                uri,
-                HttpMethod.POST,
-                entity,
-                new ParameterizedTypeReference<List<RouteOptionDto>>() {}
-        );
+            ResponseEntity<List<RouteOptionDto>> response = restTemplate.exchange(
+                    uri,
+                    HttpMethod.POST,
+                    entity,
+                    new ParameterizedTypeReference<List<RouteOptionDto>>() {
+                    });
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-    return response.getBody();   // ✔ No cast needed
-}
+                return response.getBody(); // ✔ No cast needed
+            }
         } catch (Exception e) {
             logger.error("Failed to fetch route options from SafeWalk Core backend: {}", e.getMessage(), e);
         }
